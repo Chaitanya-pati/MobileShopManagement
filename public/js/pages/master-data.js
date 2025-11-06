@@ -47,6 +47,13 @@ export function render(app) {
           Brands
         </button>
         <button 
+          class="tab-button ${currentTab === 'models' ? 'active' : ''}" 
+          onclick="switchTab('models')"
+          data-testid="tab-models"
+        >
+          Models
+        </button>
+        <button 
           class="tab-button ${currentTab === 'payment' ? 'active' : ''}" 
           onclick="switchTab('payment')"
           data-testid="tab-payment"
@@ -166,6 +173,13 @@ export function render(app) {
             <input type="hidden" id="modelBrandId" />
             
             <div class="form-group">
+              <label for="modelBrandSelect" class="form-label">Brand*</label>
+              <select id="modelBrandSelect" class="form-input" required data-testid="select-model-brand">
+                ${brands.map(b => `<option value="${b.id}">${b.name}</option>`).join('')}
+              </select>
+            </div>
+            
+            <div class="form-group">
               <label for="modelName" class="form-label">Model Name*</label>
               <input type="text" id="modelName" class="form-input" required placeholder="e.g., 14 Pro Max" data-testid="input-model-name" />
             </div>
@@ -199,6 +213,8 @@ function renderTabContent() {
       return renderCategoriesTab();
     case 'brands':
       return renderBrandsTab();
+    case 'models':
+      return renderModelsTab();
     case 'payment':
       return renderPaymentTab();
     case 'settings':
@@ -278,8 +294,8 @@ function renderBrandsTab() {
     <div class="card">
       <div class="flex justify-between items-center mb-4">
         <div>
-          <h3 style="font-size: 1.125rem; font-weight: 500; margin-bottom: 4px;">Mobile Brands & Models</h3>
-          <p style="color: var(--text-secondary); font-size: 0.875rem;">Manage your brands and their models in an organized way</p>
+          <h3 style="font-size: 1.125rem; font-weight: 500; margin-bottom: 4px;">Mobile Brands</h3>
+          <p style="color: var(--text-secondary); font-size: 0.875rem;">Manage your mobile phone brands</p>
         </div>
         <button class="btn btn-primary" onclick="openAddBrandModal()" data-testid="button-add-brand">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -290,6 +306,92 @@ function renderBrandsTab() {
         </button>
       </div>
       
+      <div class="table-container">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Brand Name</th>
+              <th>Description</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${brands.length === 0 ? `
+              <tr>
+                <td colspan="4" class="text-center" style="padding: 48px;">
+                  <div style="color: var(--text-secondary);">
+                    <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" style="margin: 0 auto 16px; opacity: 0.3;">
+                      <rect x="5" y="2" width="14" height="20" rx="2"/>
+                      <path d="M12 18h.01"/>
+                    </svg>
+                    <h4 style="margin-bottom: 8px;">No brands added yet</h4>
+                    <p style="margin-bottom: 16px;">Start by adding your first mobile brand</p>
+                    <button class="btn btn-primary" onclick="openAddBrandModal()">Add Your First Brand</button>
+                  </div>
+                </td>
+              </tr>
+            ` : brands.map((brand, index) => `
+              <tr data-testid="row-brand-${brand.id}">
+                <td><strong>${brand.name}</strong></td>
+                <td>${brand.description || '-'}</td>
+                <td>
+                  <span class="badge badge-${brand.active ? 'success' : 'secondary'}">
+                    ${brand.active ? 'Active' : 'Inactive'}
+                  </span>
+                </td>
+                <td>
+                  <div class="flex gap-2">
+                    <button 
+                      class="btn btn-outline btn-sm btn-icon" 
+                      onclick="editBrand(${index})"
+                      data-testid="button-edit-brand-${brand.id}"
+                      title="Edit"
+                    >
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+                        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                      </svg>
+                    </button>
+                    <button 
+                      class="btn btn-error btn-sm btn-icon" 
+                      onclick="deleteBrand(${index})"
+                      data-testid="button-delete-brand-${brand.id}"
+                      title="Delete"
+                    >
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polyline points="3 6 5 6 21 6"/>
+                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+                      </svg>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
+function renderModelsTab() {
+  return `
+    <div class="card">
+      <div class="flex justify-between items-center mb-4">
+        <div>
+          <h3 style="font-size: 1.125rem; font-weight: 500; margin-bottom: 4px;">Mobile Models</h3>
+          <p style="color: var(--text-secondary); font-size: 0.875rem;">Manage models for each brand in an organized way</p>
+        </div>
+        <button class="btn btn-primary" onclick="openAddBrandModelModal()" data-testid="button-add-model">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="12" y1="5" x2="12" y2="19"/>
+            <line x1="5" y1="12" x2="19" y2="12"/>
+          </svg>
+          Add Model
+        </button>
+      </div>
+      
       ${brands.length === 0 ? `
         <div class="text-center" style="padding: 48px;">
           <div style="color: var(--text-secondary);">
@@ -297,9 +399,9 @@ function renderBrandsTab() {
               <rect x="5" y="2" width="14" height="20" rx="2"/>
               <path d="M12 18h.01"/>
             </svg>
-            <h4 style="margin-bottom: 8px;">No brands added yet</h4>
-            <p style="margin-bottom: 16px;">Start by adding your first mobile brand</p>
-            <button class="btn btn-primary" onclick="openAddBrandModal()">Add Your First Brand</button>
+            <h4 style="margin-bottom: 8px;">No brands available</h4>
+            <p style="margin-bottom: 16px;">Please add brands first before creating models</p>
+            <button class="btn btn-primary" onclick="switchTab('brands')">Go to Brands</button>
           </div>
         </div>
       ` : `
@@ -326,7 +428,7 @@ function renderBrandsTab() {
           </div>
           
           <div class="brand-tabs-body">
-            ${renderBrandTabContent()}
+            ${renderBrandModelsContent()}
           </div>
         </div>
       `}
@@ -334,18 +436,17 @@ function renderBrandsTab() {
   `;
 }
 
-function renderBrandTabContent() {
+function renderBrandModelsContent() {
   const activeBrandId = selectedBrandForModels || (brands.length > 0 ? brands[0].id : null);
   if (!activeBrandId) return '';
   
   const brand = brands.find(b => b.id === activeBrandId);
-  const brandIndex = brands.findIndex(b => b.id === activeBrandId);
   const models = brandModels.filter(m => m.brandId === activeBrandId);
   
   return `
     <div class="brand-content-header">
       <div class="flex items-center gap-3">
-        <h4 style="font-size: 1rem; font-weight: 500;">${brand.name}</h4>
+        <h4 style="font-size: 1rem; font-weight: 500;">${brand.name} Models</h4>
         <span class="badge badge-${brand.active ? 'success' : 'secondary'}">
           ${brand.active ? 'Active' : 'Inactive'}
         </span>
@@ -363,28 +464,6 @@ function renderBrandTabContent() {
             <line x1="5" y1="12" x2="19" y2="12"/>
           </svg>
           Add Model
-        </button>
-        <button 
-          class="btn btn-outline btn-sm" 
-          onclick="editBrand(${brandIndex})"
-          data-testid="button-edit-brand-${brand.id}"
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
-            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
-          </svg>
-          Edit Brand
-        </button>
-        <button 
-          class="btn btn-error btn-sm" 
-          onclick="deleteBrand(${brandIndex})"
-          data-testid="button-delete-brand-${brand.id}"
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <polyline points="3 6 5 6 21 6"/>
-            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
-          </svg>
-          Delete Brand
         </button>
       </div>
     </div>
@@ -904,7 +983,7 @@ function toggleBrandAccordion(brandId) {
 
 function selectBrandTab(brandId) {
   selectedBrandForModels = brandId;
-  switchTab('brands');
+  switchTab('models');
 }
 
 function manageBrandModels(brandId, brandName) {
@@ -918,14 +997,24 @@ function closeBrandModelsPanel() {
 }
 
 function openAddBrandModelModal(brandId) {
-  const targetBrandId = brandId || selectedBrandForModels;
-  if (!targetBrandId) return;
+  if (brands.length === 0) {
+    showToast('Please add brands first', 'error');
+    return;
+  }
   
-  const brand = brands.find(b => b.id === targetBrandId);
-  document.getElementById('brandModelModalTitle').textContent = `Add Model to ${brand ? brand.name : 'Brand'}`;
+  let targetBrandId = brandId || selectedBrandForModels;
+  
+  // If no brand selected and we have brands, use first brand
+  if (!targetBrandId && brands.length > 0) {
+    targetBrandId = brands[0].id;
+    selectedBrandForModels = targetBrandId;
+  }
+  
+  document.getElementById('brandModelModalTitle').textContent = 'Add Model';
   document.getElementById('brandModelForm').reset();
   document.getElementById('modelId').value = '';
   document.getElementById('modelBrandId').value = targetBrandId;
+  document.getElementById('modelBrandSelect').value = targetBrandId;
   document.getElementById('modelActive').checked = true;
   document.getElementById('brandModelModal').classList.remove('hidden');
 }
@@ -942,9 +1031,10 @@ function saveBrandModel() {
   }
   
   const modelId = document.getElementById('modelId').value;
+  const selectedBrandId = parseInt(document.getElementById('modelBrandSelect').value);
   const modelData = {
     id: modelId ? parseInt(modelId) : Date.now(),
-    brandId: parseInt(document.getElementById('modelBrandId').value),
+    brandId: selectedBrandId,
     name: document.getElementById('modelName').value,
     description: document.getElementById('modelDescription').value,
     active: document.getElementById('modelActive').checked
@@ -959,9 +1049,12 @@ function saveBrandModel() {
     showToast('Model added successfully', 'success');
   }
   
+  // Update selected brand for models tab
+  selectedBrandForModels = selectedBrandId;
+  
   localStorage.setItem('brandModels', JSON.stringify(brandModels));
   closeBrandModelModal();
-  switchTab('brands');
+  switchTab('models');
 }
 
 function editBrandModel(modelId) {
@@ -971,6 +1064,7 @@ function editBrandModel(modelId) {
   document.getElementById('brandModelModalTitle').textContent = 'Edit Model';
   document.getElementById('modelId').value = model.id;
   document.getElementById('modelBrandId').value = model.brandId;
+  document.getElementById('modelBrandSelect').value = model.brandId;
   document.getElementById('modelName').value = model.name;
   document.getElementById('modelDescription').value = model.description || '';
   document.getElementById('modelActive').checked = model.active;
@@ -983,6 +1077,6 @@ function deleteBrandModel(modelId) {
     brandModels.splice(index, 1);
     localStorage.setItem('brandModels', JSON.stringify(brandModels));
     showToast('Model deleted successfully', 'success');
-    switchTab('brands');
+    switchTab('models');
   }
 }
