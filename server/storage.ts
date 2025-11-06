@@ -402,8 +402,8 @@ export class DatabaseStorage implements IStorage {
     const lowStockProducts = await this.getLowStockProducts();
     
     const totalProducts = allProducts.length;
-    const totalStock = allProducts.reduce((sum, p) => sum + p.stockQuantity, 0);
-    const stockValue = allProducts.reduce((sum, p) => sum + (Number(p.costPrice) * p.stockQuantity), 0);
+    const totalStock = allProducts.reduce((sum, p) => sum + (p.stockQuantity || 0), 0);
+    const stockValue = allProducts.reduce((sum, p) => sum + (Number(p.costPrice) * (p.stockQuantity || 0)), 0);
     
     return {
       totalProducts,
