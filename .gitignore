@@ -4,3 +4,8 @@ dist
 server/public
 vite.config.ts.*
 *.tar.gz
+
+# Database
+database/*.db
+database/*.db-shm
+database/*.db-wal
