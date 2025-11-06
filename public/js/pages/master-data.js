@@ -277,7 +277,10 @@ function renderBrandsTab() {
   return `
     <div class="card">
       <div class="flex justify-between items-center mb-4">
-        <h3 style="font-size: 1.125rem; font-weight: 500;">Mobile Brands</h3>
+        <div>
+          <h3 style="font-size: 1.125rem; font-weight: 500; margin-bottom: 4px;">Mobile Brands & Models</h3>
+          <p style="color: var(--text-secondary); font-size: 0.875rem;">Manage your brands and their models in an organized way</p>
+        </div>
         <button class="btn btn-primary" onclick="openAddBrandModal()" data-testid="button-add-brand">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <line x1="12" y1="5" x2="12" y2="19"/>
@@ -287,55 +290,63 @@ function renderBrandsTab() {
         </button>
       </div>
       
-      <div class="table-container">
-        <table class="table">
-          <thead>
-            <tr>
-              <th>Brand Name</th>
-              <th>Description</th>
-              <th>Models</th>
-              <th>Status</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${brands.length === 0 ? `
-              <tr>
-                <td colspan="5" class="text-center" style="padding: 48px;">
-                  <div style="color: var(--text-secondary);">
-                    <p>No brands added yet</p>
-                    <button class="btn btn-primary btn-sm mt-4" onclick="openAddBrandModal()">Add Your First Brand</button>
+      ${brands.length === 0 ? `
+        <div class="text-center" style="padding: 48px;">
+          <div style="color: var(--text-secondary);">
+            <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" style="margin: 0 auto 16px; opacity: 0.3;">
+              <rect x="5" y="2" width="14" height="20" rx="2"/>
+              <path d="M12 18h.01"/>
+            </svg>
+            <h4 style="margin-bottom: 8px;">No brands added yet</h4>
+            <p style="margin-bottom: 16px;">Start by adding your first mobile brand</p>
+            <button class="btn btn-primary" onclick="openAddBrandModal()">Add Your First Brand</button>
+          </div>
+        </div>
+      ` : `
+        <div class="accordion-container">
+          ${brands.map((brand, index) => {
+            const modelCount = brandModels.filter(m => m.brandId === brand.id).length;
+            const models = brandModels.filter(m => m.brandId === brand.id);
+            const isExpanded = selectedBrandForModels === brand.id;
+            
+            return `
+              <div class="accordion-item ${isExpanded ? 'expanded' : ''}" data-testid="accordion-brand-${brand.id}">
+                <div class="accordion-header" onclick="toggleBrandAccordion(${brand.id})">
+                  <div class="flex items-center gap-4" style="flex: 1;">
+                    <div class="accordion-icon">
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="transform: rotate(${isExpanded ? '90deg' : '0deg'}); transition: transform 0.2s;">
+                        <polyline points="9 18 15 12 9 6"/>
+                      </svg>
+                    </div>
+                    <div style="flex: 1;">
+                      <div class="flex items-center gap-3">
+                        <strong style="font-size: 1rem;">${brand.name}</strong>
+                        <span class="badge badge-${brand.active ? 'success' : 'secondary'}">
+                          ${brand.active ? 'Active' : 'Inactive'}
+                        </span>
+                        <span class="badge badge-primary">${modelCount} Models</span>
+                      </div>
+                      ${brand.description ? `<p style="color: var(--text-secondary); font-size: 0.875rem; margin-top: 4px;">${brand.description}</p>` : ''}
+                    </div>
                   </div>
-                </td>
-              </tr>
-            ` : brands.map((brand, index) => {
-              const modelCount = brandModels.filter(m => m.brandId === brand.id).length;
-              return `
-              <tr data-testid="row-brand-${brand.id}">
-                <td><strong>${brand.name}</strong></td>
-                <td>${brand.description || '-'}</td>
-                <td>
-                  <span class="badge badge-primary">${modelCount}</span>
-                  <button 
-                    class="btn btn-outline btn-sm ml-2" 
-                    onclick="manageBrandModels(${brand.id}, '${brand.name}')"
-                    data-testid="button-manage-models-${brand.id}"
-                  >
-                    Manage Models
-                  </button>
-                </td>
-                <td>
-                  <span class="badge badge-${brand.active ? 'success' : 'secondary'}">
-                    ${brand.active ? 'Active' : 'Inactive'}
-                  </span>
-                </td>
-                <td>
-                  <div class="flex gap-2">
+                  <div class="flex gap-2" onclick="event.stopPropagation();">
+                    <button 
+                      class="btn btn-outline btn-sm" 
+                      onclick="openAddBrandModelModal(${brand.id})"
+                      data-testid="button-add-model-${brand.id}"
+                      title="Add Model"
+                    >
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="12" y1="5" x2="12" y2="19"/>
+                        <line x1="5" y1="12" x2="19" y2="12"/>
+                      </svg>
+                      Add Model
+                    </button>
                     <button 
                       class="btn btn-outline btn-sm btn-icon" 
                       onclick="editBrand(${index})"
                       data-testid="button-edit-brand-${brand.id}"
-                      title="Edit"
+                      title="Edit Brand"
                     >
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
@@ -346,7 +357,7 @@ function renderBrandsTab() {
                       class="btn btn-error btn-sm btn-icon" 
                       onclick="deleteBrand(${index})"
                       data-testid="button-delete-brand-${brand.id}"
-                      title="Delete"
+                      title="Delete Brand"
                     >
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <polyline points="3 6 5 6 21 6"/>
@@ -354,16 +365,73 @@ function renderBrandsTab() {
                       </svg>
                     </button>
                   </div>
-                </td>
-              </tr>
+                </div>
+                
+                <div class="accordion-content" style="display: ${isExpanded ? 'block' : 'none'};">
+                  ${models.length === 0 ? `
+                    <div class="text-center" style="padding: 32px;">
+                      <div style="color: var(--text-secondary);">
+                        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" style="margin: 0 auto 12px; opacity: 0.3;">
+                          <rect x="5" y="2" width="14" height="20" rx="2"/>
+                        </svg>
+                        <p style="margin-bottom: 12px;">No models added for ${brand.name}</p>
+                        <button class="btn btn-primary btn-sm" onclick="openAddBrandModelModal(${brand.id})">
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <line x1="12" y1="5" x2="12" y2="19"/>
+                            <line x1="5" y1="12" x2="19" y2="12"/>
+                          </svg>
+                          Add First Model
+                        </button>
+                      </div>
+                    </div>
+                  ` : `
+                    <div class="models-grid">
+                      ${models.map(model => `
+                        <div class="model-card" data-testid="model-card-${model.id}">
+                          <div class="model-card-header">
+                            <div>
+                              <h4 style="font-size: 0.9375rem; font-weight: 500; margin-bottom: 4px;">${model.name}</h4>
+                              ${model.description ? `<p style="color: var(--text-secondary); font-size: 0.8125rem;">${model.description}</p>` : ''}
+                            </div>
+                            <span class="badge badge-${model.active ? 'success' : 'secondary'}">
+                              ${model.active ? 'Active' : 'Inactive'}
+                            </span>
+                          </div>
+                          <div class="model-card-actions">
+                            <button 
+                              class="btn btn-outline btn-sm btn-icon" 
+                              onclick="editBrandModel(${model.id})"
+                              data-testid="button-edit-model-${model.id}"
+                              title="Edit"
+                            >
+                              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+                                <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                              </svg>
+                            </button>
+                            <button 
+                              class="btn btn-error btn-sm btn-icon" 
+                              onclick="deleteBrandModel(${model.id})"
+                              data-testid="button-delete-model-${model.id}"
+                              title="Delete"
+                            >
+                              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <polyline points="3 6 5 6 21 6"/>
+                                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+                              </svg>
+                            </button>
+                          </div>
+                        </div>
+                      `).join('')}
+                    </div>
+                  `}
+                </div>
+              </div>
             `;
-            }).join('')}
-          </tbody>
-        </table>
-      </div>
+          }).join('')}
+        </div>
+      `}
     </div>
-    
-    ${selectedBrandForModels ? renderBrandModelsPanel() : ''}
   `;
 }
 
@@ -583,6 +651,7 @@ export async function init(app) {
   
   // Expose functions globally
   window.switchTab = switchTab;
+  window.toggleBrandAccordion = toggleBrandAccordion;
   window.openAddCategoryModal = openAddCategoryModal;
   window.closeCategoryModal = closeCategoryModal;
   window.saveCategory = saveCategory;
@@ -796,6 +865,15 @@ function saveStockSettings() {
   showToast('Stock settings saved successfully', 'success');
 }
 
+function toggleBrandAccordion(brandId) {
+  if (selectedBrandForModels === brandId) {
+    selectedBrandForModels = null;
+  } else {
+    selectedBrandForModels = brandId;
+  }
+  switchTab('brands');
+}
+
 function manageBrandModels(brandId, brandName) {
   selectedBrandForModels = brandId;
   switchTab('brands');
@@ -806,13 +884,15 @@ function closeBrandModelsPanel() {
   switchTab('brands');
 }
 
-function openAddBrandModelModal() {
-  if (!selectedBrandForModels) return;
+function openAddBrandModelModal(brandId) {
+  const targetBrandId = brandId || selectedBrandForModels;
+  if (!targetBrandId) return;
   
-  document.getElementById('brandModelModalTitle').textContent = 'Add Model';
+  const brand = brands.find(b => b.id === targetBrandId);
+  document.getElementById('brandModelModalTitle').textContent = `Add Model to ${brand ? brand.name : 'Brand'}`;
   document.getElementById('brandModelForm').reset();
   document.getElementById('modelId').value = '';
-  document.getElementById('modelBrandId').value = selectedBrandForModels;
+  document.getElementById('modelBrandId').value = targetBrandId;
   document.getElementById('modelActive').checked = true;
   document.getElementById('brandModelModal').classList.remove('hidden');
 }
