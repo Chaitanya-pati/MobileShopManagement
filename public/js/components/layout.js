@@ -8,8 +8,9 @@ export function renderSidebar(currentPage) {
     { id: 'customers', label: 'Customers', icon: customersIcon },
     { id: 'sales', label: 'Sales History', icon: salesIcon },
     { id: 'reports', label: 'Reports', icon: reportsIcon },
+    { id: 'master-data', label: 'Master Data', icon: masterDataIcon }, // Added Master Data link
   ];
-  
+
   return `
     <div class="sidebar" id="sidebar">
       <div class="sidebar-header">
@@ -18,7 +19,7 @@ export function renderSidebar(currentPage) {
           Mobile Shop
         </div>
       </div>
-      
+
       <nav class="sidebar-nav">
         ${navItems.map(item => `
           <a 
@@ -47,13 +48,13 @@ export function renderTopBar(user) {
           data-testid="input-global-search"
         />
       </div>
-      
+
       <div class="top-bar-actions">
         <div class="user-profile" onclick="showUserMenu(event)" data-testid="button-user-menu">
           <div class="user-avatar">${user?.fullName?.[0] || 'A'}</div>
           <span class="user-name">${user?.fullName || 'Admin'}</span>
         </div>
-        
+
         <button 
           class="btn btn-outline btn-sm" 
           onclick="window.app.logout()"
@@ -70,10 +71,10 @@ export function wrapWithLayout(content, currentPage, user) {
   return `
     <div class="app-container">
       ${renderSidebar(currentPage)}
-      
+
       <div class="main-content">
         ${renderTopBar(user)}
-        
+
         <div class="page-content">
           ${content}
         </div>
@@ -136,5 +137,12 @@ const reportsIcon = `
     <line x1="18" y1="20" x2="18" y2="10"/>
     <line x1="12" y1="20" x2="12" y2="4"/>
     <line x1="6" y1="20" x2="6" y2="14"/>
+  </svg>
+`;
+
+const masterDataIcon = `
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+    <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+    <circle cx="12" cy="12" r="3"/>
   </svg>
 `;

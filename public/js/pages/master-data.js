@@ -1,0 +1,624 @@
+
+import { wrapWithLayout } from '../components/layout.js';
+import { api } from '../api.js';
+import { showToast } from '../utils.js';
+
+let categories = [
+  { id: 1, name: 'Smartphone', description: 'Mobile smartphones with advanced features' },
+  { id: 2, name: 'Feature Phone', description: 'Basic mobile phones' },
+  { id: 3, name: 'Accessory', description: 'Mobile accessories and peripherals' },
+  { id: 4, name: 'Spare Part', description: 'Replacement parts and components' }
+];
+
+let brands = [];
+let paymentMethods = [
+  { id: 1, name: 'Cash', enabled: true },
+  { id: 2, name: 'Card', enabled: true },
+  { id: 3, name: 'UPI', enabled: true },
+  { id: 4, name: 'EMI', enabled: true }
+];
+
+let currentTab = 'categories';
+
+export function render(app) {
+  return wrapWithLayout(`
+    <div class="page-header">
+      <h1 class="page-title">Master Data Management</h1>
+      <p class="page-subtitle">Manage categories, brands, and system configurations</p>
+    </div>
+    
+    <!-- Tabs -->
+    <div class="card mb-6">
+      <div class="flex gap-2 border-b" style="border-color: var(--border-color);">
+        <button 
+          class="tab-button ${currentTab === 'categories' ? 'active' : ''}" 
+          onclick="switchTab('categories')"
+          data-testid="tab-categories"
+        >
+          Categories
+        </button>
+        <button 
+          class="tab-button ${currentTab === 'brands' ? 'active' : ''}" 
+          onclick="switchTab('brands')"
+          data-testid="tab-brands"
+        >
+          Brands
+        </button>
+        <button 
+          class="tab-button ${currentTab === 'payment' ? 'active' : ''}" 
+          onclick="switchTab('payment')"
+          data-testid="tab-payment"
+        >
+          Payment Methods
+        </button>
+        <button 
+          class="tab-button ${currentTab === 'settings' ? 'active' : ''}" 
+          onclick="switchTab('settings')"
+          data-testid="tab-settings"
+        >
+          System Settings
+        </button>
+      </div>
+    </div>
+    
+    <!-- Tab Content -->
+    <div id="tabContent">
+      ${renderTabContent()}
+    </div>
+    
+    <!-- Category Modal -->
+    <div id="categoryModal" class="modal-backdrop hidden">
+      <div class="modal">
+        <div class="modal-header">
+          <h3 class="modal-title" id="categoryModalTitle">Add Category</h3>
+          <button class="modal-close" onclick="closeCategoryModal()" data-testid="button-close-category-modal">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="18" y1="6" x2="6" y2="18"/>
+              <line x1="6" y1="6" x2="18" y2="18"/>
+            </svg>
+          </button>
+        </div>
+        
+        <div class="modal-body">
+          <form id="categoryForm">
+            <input type="hidden" id="categoryId" />
+            
+            <div class="form-group">
+              <label for="categoryName" class="form-label">Category Name*</label>
+              <input type="text" id="categoryName" class="form-input" required data-testid="input-category-name" />
+            </div>
+            
+            <div class="form-group">
+              <label for="categoryDescription" class="form-label">Description</label>
+              <textarea id="categoryDescription" class="form-textarea" rows="3" data-testid="textarea-category-description"></textarea>
+            </div>
+          </form>
+        </div>
+        
+        <div class="modal-footer">
+          <button class="btn btn-outline" onclick="closeCategoryModal()" data-testid="button-cancel-category">Cancel</button>
+          <button class="btn btn-primary" onclick="saveCategory()" data-testid="button-save-category">Save Category</button>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Brand Modal -->
+    <div id="brandModal" class="modal-backdrop hidden">
+      <div class="modal">
+        <div class="modal-header">
+          <h3 class="modal-title" id="brandModalTitle">Add Brand</h3>
+          <button class="modal-close" onclick="closeBrandModal()" data-testid="button-close-brand-modal">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="18" y1="6" x2="6" y2="18"/>
+              <line x1="6" y1="6" x2="18" y2="18"/>
+            </svg>
+          </button>
+        </div>
+        
+        <div class="modal-body">
+          <form id="brandForm">
+            <input type="hidden" id="brandId" />
+            
+            <div class="form-group">
+              <label for="brandName" class="form-label">Brand Name*</label>
+              <input type="text" id="brandName" class="form-input" required data-testid="input-brand-name" />
+            </div>
+            
+            <div class="form-group">
+              <label for="brandDescription" class="form-label">Description</label>
+              <textarea id="brandDescription" class="form-textarea" rows="2" data-testid="textarea-brand-description"></textarea>
+            </div>
+            
+            <div class="form-group">
+              <label class="flex items-center gap-2">
+                <input type="checkbox" id="brandActive" checked data-testid="checkbox-brand-active" />
+                <span>Active</span>
+              </label>
+            </div>
+          </form>
+        </div>
+        
+        <div class="modal-footer">
+          <button class="btn btn-outline" onclick="closeBrandModal()" data-testid="button-cancel-brand">Cancel</button>
+          <button class="btn btn-primary" onclick="saveBrand()" data-testid="button-save-brand">Save Brand</button>
+        </div>
+      </div>
+    </div>
+  `, 'master-data', app.user);
+}
+
+function renderTabContent() {
+  switch (currentTab) {
+    case 'categories':
+      return renderCategoriesTab();
+    case 'brands':
+      return renderBrandsTab();
+    case 'payment':
+      return renderPaymentTab();
+    case 'settings':
+      return renderSettingsTab();
+    default:
+      return '';
+  }
+}
+
+function renderCategoriesTab() {
+  return `
+    <div class="card">
+      <div class="flex justify-between items-center mb-4">
+        <h3 style="font-size: 1.125rem; font-weight: 500;">Product Categories</h3>
+        <button class="btn btn-primary" onclick="openAddCategoryModal()" data-testid="button-add-category">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="12" y1="5" x2="12" y2="19"/>
+            <line x1="5" y1="12" x2="19" y2="12"/>
+          </svg>
+          Add Category
+        </button>
+      </div>
+      
+      <div class="table-container">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Description</th>
+              <th>Product Count</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${categories.map((cat, index) => `
+              <tr data-testid="row-category-${cat.id}">
+                <td><strong>${cat.name}</strong></td>
+                <td>${cat.description || '-'}</td>
+                <td><span class="badge badge-primary">0</span></td>
+                <td>
+                  <div class="flex gap-2">
+                    <button 
+                      class="btn btn-outline btn-sm btn-icon" 
+                      onclick="editCategory(${index})"
+                      data-testid="button-edit-category-${cat.id}"
+                      title="Edit"
+                    >
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+                        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                      </svg>
+                    </button>
+                    <button 
+                      class="btn btn-error btn-sm btn-icon" 
+                      onclick="deleteCategory(${index})"
+                      data-testid="button-delete-category-${cat.id}"
+                      title="Delete"
+                    >
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polyline points="3 6 5 6 21 6"/>
+                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+                      </svg>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
+function renderBrandsTab() {
+  return `
+    <div class="card">
+      <div class="flex justify-between items-center mb-4">
+        <h3 style="font-size: 1.125rem; font-weight: 500;">Mobile Brands</h3>
+        <button class="btn btn-primary" onclick="openAddBrandModal()" data-testid="button-add-brand">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="12" y1="5" x2="12" y2="19"/>
+            <line x1="5" y1="12" x2="19" y2="12"/>
+          </svg>
+          Add Brand
+        </button>
+      </div>
+      
+      <div class="table-container">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Brand Name</th>
+              <th>Description</th>
+              <th>Product Count</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${brands.length === 0 ? `
+              <tr>
+                <td colspan="5" class="text-center" style="padding: 48px;">
+                  <div style="color: var(--text-secondary);">
+                    <p>No brands added yet</p>
+                    <button class="btn btn-primary btn-sm mt-4" onclick="openAddBrandModal()">Add Your First Brand</button>
+                  </div>
+                </td>
+              </tr>
+            ` : brands.map((brand, index) => `
+              <tr data-testid="row-brand-${brand.id}">
+                <td><strong>${brand.name}</strong></td>
+                <td>${brand.description || '-'}</td>
+                <td><span class="badge badge-primary">0</span></td>
+                <td>
+                  <span class="badge badge-${brand.active ? 'success' : 'secondary'}">
+                    ${brand.active ? 'Active' : 'Inactive'}
+                  </span>
+                </td>
+                <td>
+                  <div class="flex gap-2">
+                    <button 
+                      class="btn btn-outline btn-sm btn-icon" 
+                      onclick="editBrand(${index})"
+                      data-testid="button-edit-brand-${brand.id}"
+                      title="Edit"
+                    >
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+                        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                      </svg>
+                    </button>
+                    <button 
+                      class="btn btn-error btn-sm btn-icon" 
+                      onclick="deleteBrand(${index})"
+                      data-testid="button-delete-brand-${brand.id}"
+                      title="Delete"
+                    >
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polyline points="3 6 5 6 21 6"/>
+                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+                      </svg>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
+function renderPaymentTab() {
+  return `
+    <div class="card">
+      <h3 style="font-size: 1.125rem; font-weight: 500; margin-bottom: 16px;">Payment Methods Configuration</h3>
+      
+      <div class="table-container">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Payment Method</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${paymentMethods.map((method, index) => `
+              <tr data-testid="row-payment-${method.id}">
+                <td><strong>${method.name}</strong></td>
+                <td>
+                  <span class="badge badge-${method.enabled ? 'success' : 'secondary'}">
+                    ${method.enabled ? 'Enabled' : 'Disabled'}
+                  </span>
+                </td>
+                <td>
+                  <button 
+                    class="btn ${method.enabled ? 'btn-error' : 'btn-primary'} btn-sm"
+                    onclick="togglePaymentMethod(${index})"
+                    data-testid="button-toggle-payment-${method.id}"
+                  >
+                    ${method.enabled ? 'Disable' : 'Enable'}
+                  </button>
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
+function renderSettingsTab() {
+  return `
+    <div class="grid grid-cols-2 gap-6">
+      <div class="card">
+        <h3 style="font-size: 1.125rem; font-weight: 500; margin-bottom: 16px;">Tax Configuration</h3>
+        
+        <div class="form-group">
+          <label for="taxRate" class="form-label">Default Tax Rate (%)</label>
+          <input type="number" id="taxRate" class="form-input" value="18" step="0.01" data-testid="input-tax-rate" />
+          <div class="form-helper">GST percentage applied to sales</div>
+        </div>
+        
+        <button class="btn btn-primary" onclick="saveTaxSettings()" data-testid="button-save-tax">
+          Save Tax Settings
+        </button>
+      </div>
+      
+      <div class="card">
+        <h3 style="font-size: 1.125rem; font-weight: 500; margin-bottom: 16px;">Loyalty Points</h3>
+        
+        <div class="form-group">
+          <label for="pointsPerRupee" class="form-label">Points per ₹100 spent</label>
+          <input type="number" id="pointsPerRupee" class="form-input" value="1" data-testid="input-points-rate" />
+        </div>
+        
+        <div class="form-group">
+          <label for="pointValue" class="form-label">Point Value (₹)</label>
+          <input type="number" id="pointValue" class="form-input" value="1" step="0.01" data-testid="input-point-value" />
+          <div class="form-helper">Redemption value of 1 loyalty point</div>
+        </div>
+        
+        <button class="btn btn-primary" onclick="saveLoyaltySettings()" data-testid="button-save-loyalty">
+          Save Loyalty Settings
+        </button>
+      </div>
+      
+      <div class="card">
+        <h3 style="font-size: 1.125rem; font-weight: 500; margin-bottom: 16px;">Invoice Settings</h3>
+        
+        <div class="form-group">
+          <label for="invoicePrefix" class="form-label">Invoice Prefix</label>
+          <input type="text" id="invoicePrefix" class="form-input" value="INV" data-testid="input-invoice-prefix" />
+        </div>
+        
+        <div class="form-group">
+          <label for="invoiceStartNumber" class="form-label">Starting Number</label>
+          <input type="number" id="invoiceStartNumber" class="form-input" value="1000" data-testid="input-invoice-start" />
+        </div>
+        
+        <button class="btn btn-primary" onclick="saveInvoiceSettings()" data-testid="button-save-invoice">
+          Save Invoice Settings
+        </button>
+      </div>
+      
+      <div class="card">
+        <h3 style="font-size: 1.125rem; font-weight: 500; margin-bottom: 16px;">Stock Alerts</h3>
+        
+        <div class="form-group">
+          <label for="lowStockThreshold" class="form-label">Low Stock Alert Threshold</label>
+          <input type="number" id="lowStockThreshold" class="form-input" value="5" data-testid="input-stock-threshold" />
+          <div class="form-helper">Alert when stock falls below this number</div>
+        </div>
+        
+        <div class="form-group">
+          <label class="flex items-center gap-2">
+            <input type="checkbox" id="emailAlerts" data-testid="checkbox-email-alerts" />
+            <span>Send email alerts for low stock</span>
+          </label>
+        </div>
+        
+        <button class="btn btn-primary" onclick="saveStockSettings()" data-testid="button-save-stock">
+          Save Stock Settings
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+export async function init(app) {
+  // Load initial data
+  loadMasterData();
+  
+  // Expose functions globally
+  window.switchTab = switchTab;
+  window.openAddCategoryModal = openAddCategoryModal;
+  window.closeCategoryModal = closeCategoryModal;
+  window.saveCategory = saveCategory;
+  window.editCategory = editCategory;
+  window.deleteCategory = deleteCategory;
+  window.openAddBrandModal = openAddBrandModal;
+  window.closeBrandModal = closeBrandModal;
+  window.saveBrand = saveBrand;
+  window.editBrand = editBrand;
+  window.deleteBrand = deleteBrand;
+  window.togglePaymentMethod = togglePaymentMethod;
+  window.saveTaxSettings = saveTaxSettings;
+  window.saveLoyaltySettings = saveLoyaltySettings;
+  window.saveInvoiceSettings = saveInvoiceSettings;
+  window.saveStockSettings = saveStockSettings;
+}
+
+function loadMasterData() {
+  // Load brands from localStorage
+  const savedBrands = localStorage.getItem('brands');
+  if (savedBrands) {
+    brands = JSON.parse(savedBrands);
+  } else {
+    // Initialize with common brands
+    brands = [
+      { id: 1, name: 'Apple', description: 'iPhone devices', active: true },
+      { id: 2, name: 'Samsung', description: 'Galaxy series', active: true },
+      { id: 3, name: 'OnePlus', description: 'Premium smartphones', active: true },
+      { id: 4, name: 'Xiaomi', description: 'Mi and Redmi devices', active: true },
+      { id: 5, name: 'Realme', description: 'Budget smartphones', active: true }
+    ];
+    localStorage.setItem('brands', JSON.stringify(brands));
+  }
+}
+
+function switchTab(tab) {
+  currentTab = tab;
+  const content = document.getElementById('tabContent');
+  if (content) {
+    content.innerHTML = renderTabContent();
+  }
+}
+
+function openAddCategoryModal() {
+  document.getElementById('categoryModalTitle').textContent = 'Add Category';
+  document.getElementById('categoryForm').reset();
+  document.getElementById('categoryId').value = '';
+  document.getElementById('categoryModal').classList.remove('hidden');
+}
+
+function closeCategoryModal() {
+  document.getElementById('categoryModal').classList.add('hidden');
+}
+
+function saveCategory() {
+  const form = document.getElementById('categoryForm');
+  if (!form.checkValidity()) {
+    form.reportValidity();
+    return;
+  }
+  
+  const categoryId = document.getElementById('categoryId').value;
+  const categoryData = {
+    id: categoryId ? parseInt(categoryId) : Date.now(),
+    name: document.getElementById('categoryName').value,
+    description: document.getElementById('categoryDescription').value
+  };
+  
+  if (categoryId) {
+    const index = categories.findIndex(c => c.id === parseInt(categoryId));
+    categories[index] = categoryData;
+    showToast('Category updated successfully', 'success');
+  } else {
+    categories.push(categoryData);
+    showToast('Category added successfully', 'success');
+  }
+  
+  closeCategoryModal();
+  switchTab('categories');
+}
+
+function editCategory(index) {
+  const category = categories[index];
+  document.getElementById('categoryModalTitle').textContent = 'Edit Category';
+  document.getElementById('categoryId').value = category.id;
+  document.getElementById('categoryName').value = category.name;
+  document.getElementById('categoryDescription').value = category.description || '';
+  document.getElementById('categoryModal').classList.remove('hidden');
+}
+
+function deleteCategory(index) {
+  if (confirm('Are you sure you want to delete this category?')) {
+    categories.splice(index, 1);
+    showToast('Category deleted successfully', 'success');
+    switchTab('categories');
+  }
+}
+
+function openAddBrandModal() {
+  document.getElementById('brandModalTitle').textContent = 'Add Brand';
+  document.getElementById('brandForm').reset();
+  document.getElementById('brandId').value = '';
+  document.getElementById('brandActive').checked = true;
+  document.getElementById('brandModal').classList.remove('hidden');
+}
+
+function closeBrandModal() {
+  document.getElementById('brandModal').classList.add('hidden');
+}
+
+function saveBrand() {
+  const form = document.getElementById('brandForm');
+  if (!form.checkValidity()) {
+    form.reportValidity();
+    return;
+  }
+  
+  const brandId = document.getElementById('brandId').value;
+  const brandData = {
+    id: brandId ? parseInt(brandId) : Date.now(),
+    name: document.getElementById('brandName').value,
+    description: document.getElementById('brandDescription').value,
+    active: document.getElementById('brandActive').checked
+  };
+  
+  if (brandId) {
+    const index = brands.findIndex(b => b.id === parseInt(brandId));
+    brands[index] = brandData;
+    showToast('Brand updated successfully', 'success');
+  } else {
+    brands.push(brandData);
+    showToast('Brand added successfully', 'success');
+  }
+  
+  localStorage.setItem('brands', JSON.stringify(brands));
+  closeBrandModal();
+  switchTab('brands');
+}
+
+function editBrand(index) {
+  const brand = brands[index];
+  document.getElementById('brandModalTitle').textContent = 'Edit Brand';
+  document.getElementById('brandId').value = brand.id;
+  document.getElementById('brandName').value = brand.name;
+  document.getElementById('brandDescription').value = brand.description || '';
+  document.getElementById('brandActive').checked = brand.active;
+  document.getElementById('brandModal').classList.remove('hidden');
+}
+
+function deleteBrand(index) {
+  if (confirm('Are you sure you want to delete this brand?')) {
+    brands.splice(index, 1);
+    localStorage.setItem('brands', JSON.stringify(brands));
+    showToast('Brand deleted successfully', 'success');
+    switchTab('brands');
+  }
+}
+
+function togglePaymentMethod(index) {
+  paymentMethods[index].enabled = !paymentMethods[index].enabled;
+  showToast(`${paymentMethods[index].name} ${paymentMethods[index].enabled ? 'enabled' : 'disabled'}`, 'success');
+  switchTab('payment');
+}
+
+function saveTaxSettings() {
+  const taxRate = document.getElementById('taxRate').value;
+  localStorage.setItem('taxRate', taxRate);
+  showToast('Tax settings saved successfully', 'success');
+}
+
+function saveLoyaltySettings() {
+  const pointsPerRupee = document.getElementById('pointsPerRupee').value;
+  const pointValue = document.getElementById('pointValue').value;
+  localStorage.setItem('loyaltySettings', JSON.stringify({ pointsPerRupee, pointValue }));
+  showToast('Loyalty settings saved successfully', 'success');
+}
+
+function saveInvoiceSettings() {
+  const invoicePrefix = document.getElementById('invoicePrefix').value;
+  const invoiceStartNumber = document.getElementById('invoiceStartNumber').value;
+  localStorage.setItem('invoiceSettings', JSON.stringify({ invoicePrefix, invoiceStartNumber }));
+  showToast('Invoice settings saved successfully', 'success');
+}
+
+function saveStockSettings() {
+  const lowStockThreshold = document.getElementById('lowStockThreshold').value;
+  const emailAlerts = document.getElementById('emailAlerts').checked;
+  localStorage.setItem('stockSettings', JSON.stringify({ lowStockThreshold, emailAlerts }));
+  showToast('Stock settings saved successfully', 'success');
+}

@@ -61,6 +61,7 @@ const app = {
       customers: () => import('./pages/customers.js'),
       sales: () => import('./pages/sales.js'),
       reports: () => import('./pages/reports.js'),
+      'master-data': () => import('./pages/master-data.js'),
     };
     
     if (pages[this.currentPage]) {
