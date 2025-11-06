@@ -11,6 +11,7 @@ let categories = [
 ];
 
 let brands = [];
+let brandModels = []; // Models/sub-sections under each brand
 let paymentMethods = [
   { id: 1, name: 'Cash', enabled: true },
   { id: 2, name: 'Card', enabled: true },
@@ -19,6 +20,7 @@ let paymentMethods = [
 ];
 
 let currentTab = 'categories';
+let selectedBrandForModels = null;
 
 export function render(app) {
   return wrapWithLayout(`
@@ -144,6 +146,50 @@ export function render(app) {
         </div>
       </div>
     </div>
+    
+    <!-- Brand Model Modal -->
+    <div id="brandModelModal" class="modal-backdrop hidden">
+      <div class="modal">
+        <div class="modal-header">
+          <h3 class="modal-title" id="brandModelModalTitle">Add Model</h3>
+          <button class="modal-close" onclick="closeBrandModelModal()" data-testid="button-close-model-modal">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="18" y1="6" x2="6" y2="18"/>
+              <line x1="6" y1="6" x2="18" y2="18"/>
+            </svg>
+          </button>
+        </div>
+        
+        <div class="modal-body">
+          <form id="brandModelForm">
+            <input type="hidden" id="modelId" />
+            <input type="hidden" id="modelBrandId" />
+            
+            <div class="form-group">
+              <label for="modelName" class="form-label">Model Name*</label>
+              <input type="text" id="modelName" class="form-input" required placeholder="e.g., 14 Pro Max" data-testid="input-model-name" />
+            </div>
+            
+            <div class="form-group">
+              <label for="modelDescription" class="form-label">Description</label>
+              <textarea id="modelDescription" class="form-textarea" rows="2" data-testid="textarea-model-description"></textarea>
+            </div>
+            
+            <div class="form-group">
+              <label class="flex items-center gap-2">
+                <input type="checkbox" id="modelActive" checked data-testid="checkbox-model-active" />
+                <span>Active</span>
+              </label>
+            </div>
+          </form>
+        </div>
+        
+        <div class="modal-footer">
+          <button class="btn btn-outline" onclick="closeBrandModelModal()" data-testid="button-cancel-model">Cancel</button>
+          <button class="btn btn-primary" onclick="saveBrandModel()" data-testid="button-save-model">Save Model</button>
+        </div>
+      </div>
+    </div>
   `, 'master-data', app.user);
 }
 
@@ -247,7 +293,7 @@ function renderBrandsTab() {
             <tr>
               <th>Brand Name</th>
               <th>Description</th>
-              <th>Product Count</th>
+              <th>Models</th>
               <th>Status</th>
               <th>Actions</th>
             </tr>
@@ -262,11 +308,22 @@ function renderBrandsTab() {
                   </div>
                 </td>
               </tr>
-            ` : brands.map((brand, index) => `
+            ` : brands.map((brand, index) => {
+              const modelCount = brandModels.filter(m => m.brandId === brand.id).length;
+              return `
               <tr data-testid="row-brand-${brand.id}">
                 <td><strong>${brand.name}</strong></td>
                 <td>${brand.description || '-'}</td>
-                <td><span class="badge badge-primary">0</span></td>
+                <td>
+                  <span class="badge badge-primary">${modelCount}</span>
+                  <button 
+                    class="btn btn-outline btn-sm ml-2" 
+                    onclick="manageBrandModels(${brand.id}, '${brand.name}')"
+                    data-testid="button-manage-models-${brand.id}"
+                  >
+                    Manage Models
+                  </button>
+                </td>
                 <td>
                   <span class="badge badge-${brand.active ? 'success' : 'secondary'}">
                     ${brand.active ? 'Active' : 'Inactive'}
@@ -289,6 +346,100 @@ function renderBrandsTab() {
                       class="btn btn-error btn-sm btn-icon" 
                       onclick="deleteBrand(${index})"
                       data-testid="button-delete-brand-${brand.id}"
+                      title="Delete"
+                    >
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polyline points="3 6 5 6 21 6"/>
+                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+                      </svg>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            `;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    
+    ${selectedBrandForModels ? renderBrandModelsPanel() : ''}
+  `;
+}
+
+function renderBrandModelsPanel() {
+  const brand = brands.find(b => b.id === selectedBrandForModels);
+  if (!brand) return '';
+  
+  const models = brandModels.filter(m => m.brandId === selectedBrandForModels);
+  
+  return `
+    <div class="card mt-4">
+      <div class="flex justify-between items-center mb-4">
+        <div>
+          <h3 style="font-size: 1.125rem; font-weight: 500;">${brand.name} Models</h3>
+          <p style="color: var(--text-secondary); font-size: 0.875rem;">Manage models for ${brand.name}</p>
+        </div>
+        <div class="flex gap-2">
+          <button class="btn btn-outline btn-sm" onclick="closeBrandModelsPanel()" data-testid="button-close-models">
+            Close
+          </button>
+          <button class="btn btn-primary btn-sm" onclick="openAddBrandModelModal()" data-testid="button-add-model">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="12" y1="5" x2="12" y2="19"/>
+              <line x1="5" y1="12" x2="19" y2="12"/>
+            </svg>
+            Add Model
+          </button>
+        </div>
+      </div>
+      
+      <div class="table-container">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Model Name</th>
+              <th>Description</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${models.length === 0 ? `
+              <tr>
+                <td colspan="4" class="text-center" style="padding: 32px;">
+                  <div style="color: var(--text-secondary);">
+                    <p>No models added yet for ${brand.name}</p>
+                    <button class="btn btn-primary btn-sm mt-4" onclick="openAddBrandModelModal()">Add First Model</button>
+                  </div>
+                </td>
+              </tr>
+            ` : models.map((model, index) => `
+              <tr data-testid="row-model-${model.id}">
+                <td><strong>${model.name}</strong></td>
+                <td>${model.description || '-'}</td>
+                <td>
+                  <span class="badge badge-${model.active ? 'success' : 'secondary'}">
+                    ${model.active ? 'Active' : 'Inactive'}
+                  </span>
+                </td>
+                <td>
+                  <div class="flex gap-2">
+                    <button 
+                      class="btn btn-outline btn-sm btn-icon" 
+                      onclick="editBrandModel(${model.id})"
+                      data-testid="button-edit-model-${model.id}"
+                      title="Edit"
+                    >
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+                        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                      </svg>
+                    </button>
+                    <button 
+                      class="btn btn-error btn-sm btn-icon" 
+                      onclick="deleteBrandModel(${model.id})"
+                      data-testid="button-delete-model-${model.id}"
                       title="Delete"
                     >
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -442,6 +593,13 @@ export async function init(app) {
   window.saveBrand = saveBrand;
   window.editBrand = editBrand;
   window.deleteBrand = deleteBrand;
+  window.manageBrandModels = manageBrandModels;
+  window.closeBrandModelsPanel = closeBrandModelsPanel;
+  window.openAddBrandModelModal = openAddBrandModelModal;
+  window.closeBrandModelModal = closeBrandModelModal;
+  window.saveBrandModel = saveBrandModel;
+  window.editBrandModel = editBrandModel;
+  window.deleteBrandModel = deleteBrandModel;
   window.togglePaymentMethod = togglePaymentMethod;
   window.saveTaxSettings = saveTaxSettings;
   window.saveLoyaltySettings = saveLoyaltySettings;
@@ -464,6 +622,21 @@ function loadMasterData() {
       { id: 5, name: 'Realme', description: 'Budget smartphones', active: true }
     ];
     localStorage.setItem('brands', JSON.stringify(brands));
+  }
+  
+  // Load brand models from localStorage
+  const savedModels = localStorage.getItem('brandModels');
+  if (savedModels) {
+    brandModels = JSON.parse(savedModels);
+  } else {
+    // Initialize with sample models
+    brandModels = [
+      { id: 1, brandId: 1, name: '14 Pro Max', description: '6.7" display, A16 chip', active: true },
+      { id: 2, brandId: 1, name: '15 Pro Max', description: '6.7" display, A17 Pro chip', active: true },
+      { id: 3, brandId: 2, name: 'S23 Ultra', description: 'Flagship with S Pen', active: true },
+      { id: 4, brandId: 2, name: 'S24 Ultra', description: 'Latest flagship', active: true }
+    ];
+    localStorage.setItem('brandModels', JSON.stringify(brandModels));
   }
 }
 
@@ -621,4 +794,82 @@ function saveStockSettings() {
   const emailAlerts = document.getElementById('emailAlerts').checked;
   localStorage.setItem('stockSettings', JSON.stringify({ lowStockThreshold, emailAlerts }));
   showToast('Stock settings saved successfully', 'success');
+}
+
+function manageBrandModels(brandId, brandName) {
+  selectedBrandForModels = brandId;
+  switchTab('brands');
+}
+
+function closeBrandModelsPanel() {
+  selectedBrandForModels = null;
+  switchTab('brands');
+}
+
+function openAddBrandModelModal() {
+  if (!selectedBrandForModels) return;
+  
+  document.getElementById('brandModelModalTitle').textContent = 'Add Model';
+  document.getElementById('brandModelForm').reset();
+  document.getElementById('modelId').value = '';
+  document.getElementById('modelBrandId').value = selectedBrandForModels;
+  document.getElementById('modelActive').checked = true;
+  document.getElementById('brandModelModal').classList.remove('hidden');
+}
+
+function closeBrandModelModal() {
+  document.getElementById('brandModelModal').classList.add('hidden');
+}
+
+function saveBrandModel() {
+  const form = document.getElementById('brandModelForm');
+  if (!form.checkValidity()) {
+    form.reportValidity();
+    return;
+  }
+  
+  const modelId = document.getElementById('modelId').value;
+  const modelData = {
+    id: modelId ? parseInt(modelId) : Date.now(),
+    brandId: parseInt(document.getElementById('modelBrandId').value),
+    name: document.getElementById('modelName').value,
+    description: document.getElementById('modelDescription').value,
+    active: document.getElementById('modelActive').checked
+  };
+  
+  if (modelId) {
+    const index = brandModels.findIndex(m => m.id === parseInt(modelId));
+    brandModels[index] = modelData;
+    showToast('Model updated successfully', 'success');
+  } else {
+    brandModels.push(modelData);
+    showToast('Model added successfully', 'success');
+  }
+  
+  localStorage.setItem('brandModels', JSON.stringify(brandModels));
+  closeBrandModelModal();
+  switchTab('brands');
+}
+
+function editBrandModel(modelId) {
+  const model = brandModels.find(m => m.id === modelId);
+  if (!model) return;
+  
+  document.getElementById('brandModelModalTitle').textContent = 'Edit Model';
+  document.getElementById('modelId').value = model.id;
+  document.getElementById('modelBrandId').value = model.brandId;
+  document.getElementById('modelName').value = model.name;
+  document.getElementById('modelDescription').value = model.description || '';
+  document.getElementById('modelActive').checked = model.active;
+  document.getElementById('brandModelModal').classList.remove('hidden');
+}
+
+function deleteBrandModel(modelId) {
+  if (confirm('Are you sure you want to delete this model?')) {
+    const index = brandModels.findIndex(m => m.id === modelId);
+    brandModels.splice(index, 1);
+    localStorage.setItem('brandModels', JSON.stringify(brandModels));
+    showToast('Model deleted successfully', 'success');
+    switchTab('brands');
+  }
 }
